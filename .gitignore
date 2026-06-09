@@ -1,0 +1,149 @@
+# ====================================================================
+# Node.js / Build Tools / node_modules
+# ====================================================================
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Diagnostic reports
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Dependency directories (Triggers your node_modules requirement)
+node_modules/
+jspm_packages/
+
+# TypeScript cache
+.tsbuildinfo
+
+# Optional npm cache directory
+.npm
+
+# Output directories (Next.js, Nuxt, etc.)
+.next
+out
+.nuxt
+dist
+build
+
+# ====================================================================
+# Java (Maven / Gradle / IDEs)
+# ====================================================================
+# Compiled class file
+*.class
+
+# Log files
+*.log
+
+# BlueJ files
+*.ctxt
+
+# Mobile Tools Package (J2ME)
+.mtj.tmp/
+
+# Package Files #
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# virtual machine crash logs
+hs_err_pid*
+replay_pid*
+
+# Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.nextReleaseBackup
+pom.xml.releaseBackup
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Gradle
+.gradle
+/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# ====================================================================
+# Go (Golang)
+# ====================================================================
+# Binaries and templates
+bin/
+pkg/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test objects
+*.test
+*.out
+
+# Dependency directories (if using vendor instead of go mod cache)
+# vendor/
+
+# ====================================================================
+# Terraform
+# ====================================================================
+# Local .terraform directories (contains provider plugins and modules)
+.terraform/
+
+# .tfstate files (Contains sensitive infrastructure data)
+*.tfstate
+*.tfstate.*
+
+# Crash log files
+crash.log
+crash.*.log
+
+# Exclude all .tfvars files (Standard security practice to prevent credential leaks)
+# Remove the '#' from the lines below if you want to strictly enforce this
+# *.tfvars
+# *.tfvars.json
+
+# Override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Include override files wishing to be ignored for certain environments
+.terraform.lock.hcl
+
+# ====================================================================
+# IDEs, Editors, and OS Files
+# ====================================================================
+# JetBrains (IntelliJ, WebStorm, GoLand)
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Visual Studio Code
+.vscode/
+!.vscode/extensions.json
+.history/
+
+# Local Environment Variables
+.env
+.env.local
+.env.*.local
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
