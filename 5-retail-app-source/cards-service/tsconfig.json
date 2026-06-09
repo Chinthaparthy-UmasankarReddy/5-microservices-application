@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "outDir": "./dist",
+    "rootDir": "./",
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,          // Bypasses strict type enforcement
+    "noImplicitAny": false,   // Loosens compilation rules
+    "esModuleInterop": true,
+    "skipLibCheck": true,     // Skips checking third-party package types
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "cards-service",
+  "version": "1.0.0",
+  "description": "Cards microservice handling retail payments profile tracking",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node20 --outfile=dist/index.js",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.11.0",
+    "esbuild": "^0.20.2",
+    "typescript": "^5.3.3"
+  }
+}
