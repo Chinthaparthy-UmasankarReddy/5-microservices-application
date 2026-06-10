@@ -1,0 +1,114 @@
+version: '3.8'
+
+services:
+  # --- PERSISTENT STORAGE DATA LAYER ---
+  retail-db:
+    image: postgres:16-alpine
+    container_name: retail-database-prod
+    environment:
+      POSTGRES_USER: umasankar_admin
+      POSTGRES_PASSWORD: SecureDbPassword2026!
+      POSTGRES_DB: retail_storefront
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_local_data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d # FIX: Simple relative mapping works cross-platform
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umasankar_admin -d retail_storefront"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- FRONTEND UI PRESENTATION ENGINE ---
+  retail-frontend:
+    image: umasankar33/5-retail-app-frontend:v21
+    build:
+      context: ./frontend-service
+    container_name: retail-ui-service
+    ports:
+      - "8081:80" # FIX: Changed from 80:80 to avoid Windows port conflicts
+    depends_on:
+      - login-service
+      - catalog-service
+
+  # --- AUTHENTICATION STATEFUL ENGINE ---
+  login-service:
+    image: umasankar33/retail-app-source-login-test:1
+    build:
+      context: ./login-service
+    container_name: login-service-pod
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: 8080
+      JWT_SECRET: "SuperSecretProductionSigningToken2026-Enforcer"
+      LOG_LEVEL: "info"
+    depends_on:
+      retail-db:
+        condition: service_healthy
+
+  # --- SECURE CARDS CRYPTO TOKENIZER ---
+  # --- SECURE CARDS CRYPTO TOKENIZER ---
+  cards-service:
+    image: umasankar33/retail-app-source-cards-test:1
+    build:
+      context: ./cards-service
+    container_name: cards-service-pod
+    ports:
+      - "8083:8083"
+    environment:
+      PORT: 8083
+      # FIX: Appended "0000" to ensure this is exactly a 64-character valid hex string
+      CARDS_SECRET_KEY: "636172647365637265746b6579323032365f70726f645f6165735f67636d0000"
+      LOG_LEVEL: "info"
+
+  # --- HIGH PERFORMANCE INVENTORY ENGINE ---
+  catalog-service:
+    image: umasankar33/retail-app-source-catalog-test:1
+    build:
+      context: ./catalog-service
+    container_name: catalog-service-pod
+    ports:
+      - "8082:8082"
+    environment:
+      PORT: 8082
+      DB_HOST: retail-db # Uses the Docker network bridge alias safely
+      DB_PORT: 5432
+      DB_USER: umasankar_admin
+      DB_PASSWORD: SecureDbPassword2026!
+      DB_NAME: retail_storefront
+    depends_on:
+      retail-db:
+        condition: service_healthy
+
+  # --- ATOMIC ORDERS TRANSACTION TRACKER ---
+  orders-service:
+    image: umasankar33/retail-app-source-orders-test:1
+    build:
+      context: ./orders-service
+    container_name: orders-service-pod
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://retail-db:5432/retail_storefront
+      SPRING_DATASOURCE_USERNAME: umasankar_admin
+      SPRING_DATASOURCE_PASSWORD: SecureDbPassword2026!
+    depends_on:
+      retail-db:
+        condition: service_healthy
+
+  # --- SECURE FINANCIAL CLEARING ROUTER ---
+  payment-service:
+    image: umasankar33/retail-app-source-payment-test:1
+    build:
+      context: ./payment-service
+    container_name: payment-service-pod
+    ports:
+      - "8085:8085"
+    environment:
+      PORT: 8085
+
+volumes:
+  postgres_local_data: # Retains database data even if compose is brought down

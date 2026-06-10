@@ -1,57 +1,48 @@
 package com.retail.orders.controller;
 
 import com.retail.orders.model.OrderRequest;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
+import com.retail.orders.model.OrderResponse;
+import com.retail.orders.service.OrderService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.UUID;
-import java.util.Map;
-import java.util.HashMap;
+import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/v1/orders")
+// REMOVED class-level @RequestMapping to allow root-level endpoints like /healthz
 public class OrderController {
 
-    private final Counter orderSuccessCounter;
-    private final Counter orderFailureCounter;
+    private static final Logger logger = LoggerFactory.getLogger(OrderController.class);
 
-    // Micrometer metrics autowired natively into Spring boot metrics system
-    public OrderController(MeterRegistry registry) {
-        this.orderSuccessCounter = Counter.builder("retail_orders_success_total")
-                .description("Total successfully created customer orders")
-                .register(registry);
-        this.orderFailureCounter = Counter.builder("retail_orders_failed_total")
-                .description("Total orders rejected due to transactional failure")
-                .register(registry);
+    @Autowired
+    private OrderService orderService;
+
+    // FIX: Moved the full API prefix path directly onto the checkout endpoint mapping
+    @PostMapping("/api/v1/orders/checkout")
+    public ResponseEntity<OrderResponse> processCheckout(@Valid @RequestBody OrderRequest request) {
+        logger.info("Received checkout request for user ID: {} via method: {}", request.getUserId(), request.getPaymentMethod());
+
+        try {
+            OrderResponse response = orderService.createOrder(request);
+            if ("SUCCESS".equals(response.getStatus())) {
+                return ResponseEntity.ok(response);
+            } else {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+            }
+        } catch (Exception e) {
+            logger.error("Fatal exception during order creation processing loop. System aborting.", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new OrderResponse("SYSTEM_FAULT", "Order processing collapsed. Safe states retained."));
+        }
     }
 
-    @PostMapping
-    public ResponseEntity<Map<String, Object>> createOrder(@RequestBody OrderRequest request) {
-        Map<String, Object> response = new HashMap<>();
-        
-        if (request.getItems() == null || request.getItems().isEmpty()) {
-            orderFailureCounter.increment();
-            response.put("status", "REJECTED");
-            response.put("reason", "Cart containing checkout elements cannot be empty");
-            return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
-        }
-
-        double finalOrderTotal = 0.0;
-        for (OrderRequest.OrderItem item : request.getItems()) {
-            finalOrderTotal += item.getUnitPrice() * item.getQuantity();
-        }
-
-        String targetOrderId = UUID.randomUUID().toString();
-        orderSuccessCounter.increment();
-
-        response.put("orderId", targetOrderId);
-        response.put("userId", request.getUserId());
-        response.put("totalAmount", finalOrderTotal);
-        response.put("status", "CONFIRMED");
-
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+    // FIX: This endpoint is now truly mapped to the root path: http://localhost:8084/healthz
+    @GetMapping("/healthz")
+    public ResponseEntity<String> healthCheck() {
+        return ResponseEntity.ok("{\"status\":\"UP\",\"service\":\"orders-service-app\"}");
     }
 }

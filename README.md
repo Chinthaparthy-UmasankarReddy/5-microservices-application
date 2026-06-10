@@ -1,146 +1,188 @@
 
-# 🛒 Production-Grade EKS Retail Storefront Microservices Platform
+# 🛒 Production-Grade Retail Microservices Platform (Local Simulation)
 
-This repository houses the declarative GitOps infrastructure manifests and structural configurations for a cloud-native retail storefront platform deployed on **Amazon Elastic Kubernetes Service (EKS)**. The platform is designed using a decoupled microservices architecture to mimic high-availability e-commerce engines like JioMart.
-
----
-
-## 🏗️ End-to-End System Architecture
-
-The platform separates the client presentation layer from secure backend state machines, routing incoming internet traffic through an automated network routing mesh down to isolated workloads.
-
-### Architectural Core Components
-
-```
-                   [ Public Internet User ]
-                              │ (HTTP Port 80)
-                              ▼
-                [ AWS Classic Load Balancer ]
-                              │
-                              ▼
-            [ Kubernetes Service: retail-ui-lb ]
-                              │
-                              ▼
-           [ Pod Replica Group: retail-ui-pod ] ─── (Serves index.html Static UI Engine)
-                              │
-      ┌───────────────────────┼───────────────────────┬───────────────────────┐
-      ▼ (/api/v1/catalog)     ▼ (/api/v1/auth)        ▼ (/api/v1/cards)       ▼ (/api/v1/orders / payment)
-┌──────────────┐       ┌──────────────┐        ┌──────────────┐        ┌──────────────┐
-│  catalog-    │       │    login-    │        │    cards-    │        │   orders/    │
-│ service-app  │       │ service-app  │        │ service-app  │        │ payment-apps │
-└──────┬───────┘       └──────┬───────┘        └──────┬───────┘        └──────┬───────┘
-       │                      │                       │                       │
-       ▼                      ▼                       ▼                       ▼
- [Read Inventory]      [StatefulSet Disk]      [AES Encryption]        [Bank API Gate]
- (Go Backend Rest)     (AWS gp3 Storage)       (Port 8083 Token)       (Ports 8084/8085)
-
-```
-
-### Component Breakdown
-
-1. **Frontend Presentation Engine (`retail-ui-pod`):** A stateless Nginx deployment serving the single-page application (SPA) core framework. It hosts the structural product layout, the unified cart visualizer, stateful toggle switches, and the **Resilient Client-Side Fallback engine**.
-2. **Catalog Service (`catalog-service-app`):** A lightweight Go binary running on port `8082` that dynamically reads from the active product ledger, formats stock statuses ("In Stock", "Low Stock"), and relays inventories back via JSON arrays.
-3. **Login Service (`login-service-app`):** A specialized **StatefulSet configuration** acting as the central authentication clearinghouse on port `8080/8081`. It manages secure user registrations, salts passwords, and streams diagnostic events.
-4. **Cards Service (`cards-service-app`):** A secured tokenization wrapper bound to port `8083` that handles PCI-compliant masks (`•••• •••• •••• 9924`) for financial records.
-5. **Orders & Payment Routers (`orders-service-app` & `payment-service-app`):** Stateless workers mapped to ports `8084` and `8085` that calculate transactional tax rates (18% GST), trigger unique order tracing tokens (`ORD-XXXXXX`), and interface with external clearing webhooks.
+Welcome to the local development, orchestration, and testing sandbox for the Retail Microservices Platform. This repository simulates a high-throughput, secure cloud-native architecture. Verifying configurations within this localized environment ensures deterministic behavior before moving workloads into an Amazon EKS cluster using GitOps (ArgoCD).
 
 ---
 
-## 🔄 Automated End-to-End Data Workflow
+## 🏗️ Architecture Blueprint & Port Mapping
 
-### 1. User Registration & Authentication Flow
+The application consists of a decoupled static frontend acting as a reverse-proxy gateway, backed by polyglot microservices communicating across an isolated container network fabric.
 
-* **Step A:** A user navigates to the **Profile** tab on the browser and inputs registration variables.
-* **Step B:** The UI attempts an asynchronous `POST` call across the public network endpoint mapped to `/api/v1/auth/register`.
-* **Step C:** If the database backend is initializing, the **Intelligent Client-Side Fallback Engine** traps connection timeouts and logs an operational warning to the console:
-> `[login-service-app-0] [WARN] Local database fallback triggered.`
-
-
-* **Step D:** User records are safely committed to persistent browser blocks (`localStorage`), automatically switching state forms back to `Sign In` to guarantee a zero-downtime demonstration flow.
-
-### 2. Purchase & Transaction Processing Flow
-
-* **Step A:** Items are staged into the cart via the catalog catalog page, updating the frontend runtime count variables.
-* **Step B:** The cart engine processes cumulative sums and automatically calculates localized tax requirements ($Subtotal \times 0.18 = \text{GST Appended}$).
-* **Step C:** Selecting a payment method sends transactional clearance packets to the payment app on port `8085`.
-* **Step D:** Upon authorization, an immutable telemetry event log is generated and outputted to the **StatefulSet Live Diagnostics Console**, updating the local transaction ledger.
+| Container Name | Service Subdirectory | Language / Runtime | Internal Port | External Host Port | Function / Responsibility |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`retail-ui-service`** | `frontend-service` | Nginx / Static HTML | `80` | `8081` | Serves interface assets & proxies API lanes cleanly. |
+| **`login-service-pod`** | `login-service` | Node.js / TypeScript | `8080` | `8080` | Handles user registrations and issues stateless JWT tokens. |
+| **`catalog-service-pod`** | `catalog-service` | Go (Golang) | `8082` | `8082` | Streams safe product metadata sets out of PostgreSQL. |
+| **`cards-service-pod`** | `cards-service` | Node.js / TypeScript | `8083` | `8083` | Secures payment data using Authenticated AES-256-GCM. |
+| **`orders-service-pod`** | `orders-service` | Java 17 / Spring Boot 3 | `8084` | `8084` | Coordinates atomic checkout database ledger updates. |
+| **`payment-service-pod`** | `payment-service` | Go (Golang) | `8085` | `8085` | Dispatches cryptographic receipt clearances with 18% GST. |
+| **`retail-database-prod`**| `initdb` (volume) | PostgreSQL 16 Alpine | `5432` | `5432` | High-performance relational backend storage engine. |
 
 ---
 
-## 🎛️ GitOps Deployment Infrastructure (ArgoCD Lifecycle)
+## 🛠️ Prerequisites & Local Setup
 
-The workloads are fully automated through a declarative GitOps synchronization cycle, utilizing ArgoCD on `localhost:8080` to eliminate manual `kubectl` intervention.
+Ensure the following system tools are installed on your host system machine (Windows 11 with WSL2 Ubuntu preferred):
 
-### GitOps Sync Mechanism
+1. **Docker Desktop** (Engine v25+, Compose v2.20+)
+2. **Go Compiler** (v1.22+) - *For local go mod adjustments*
+3. **Node.js & NPM** (v20+) - *For TypeScript validation setups*
+4. **Java Development Kit (JDK 17)** & **Maven 3.9+** - *For checking Spring source trees*
 
-1. **Code Modification:** Modifications to infrastructure configurations (such as altering service target ports from `8081` to `8080` or scaling frontend pod replicas) are modified inside the local workspace workspace.
-2. **Git Version Control:** System state changes are staged and pushed up to the central tracking branch:
-```powershell
-git add .
-git commit -m "feat: align targetPort definitions for cluster registration stability"
-git push origin main
+### Directory Verification
+Before executing builds, verify your file paths line up exactly with this tree map:
+```text
+5-retail-app-source/
+├── docker-compose.yml
+├── initdb/
+│   └── 01-schema.sql
+├── frontend-service/
+│   ├── default.conf
+│   └── index.html
+├── login-service/
+├── cards-service/
+├── catalog-service/
+├── orders-service/
+└── payment-service/
 
 ```
-
-
-3. **ArgoCD Reconciliation Loop:** The ArgoCD controller polling mechanism picks up discrepancies between the desired Git state and the actual live cluster state.
-4. **Automated Rollout:** ArgoCD triggers a zero-downtime rolling restart update (`kubectl rollout`), smoothly recycling matching child pods until configurations match the source tracking documentation.
 
 ---
 
-## 🛠️ Port & Service Routing Reference Ledger
+## 🚀 Step-by-Step Execution Guide
 
-To maintain network integrity across the application routing boundaries, ensure the following network definitions match your target Helm values files:
+### 1. Initialize Relational Schema Parameters
 
-| Application Module | Service Port | Target Container Port | Protocol | Pod Label Selector | Workload Type |
-| --- | --- | --- | --- | --- | --- |
-| **`retail-ui-lb`** | `80` | `80` | TCP | `app: retail-ui-pod` | Stateless Deployment |
-| **`login-service-app`** | `8081` | `8080` | TCP | `app: login-service-app` | **StatefulSet Cluster Pod** |
-| **`catalog-service-app`** | `8082` | `8082` | TCP | `app: catalog-service-app` | Stateless Deployment |
-| **`cards-service-app`** | `8083` | `8083` | TCP | `app: cards-service-app` | Stateless Deployment |
-| **`orders-service-app`** | `8084` | `8084` | TCP | `app: orders-service-app` | Stateless Deployment |
-| **`payment-service-app`** | `8085` | `8085` | TCP | `app: payment-service-app` | Stateless Deployment |
+The PostgreSQL container automatically runs files mounted inside `/docker-entrypoint-initdb.d` only on initial container assembly. Ensure `initdb/01-schema.sql` contains the standard tracking definitions:
+
+```bash
+mkdir -p initdb
+
+```
+
+### 2. Launch the Orchestrated Environment Stack
+
+Run this block inside the repository root directory to purge any corrupt state layers, compute fresh image dependencies, and spin up the internal network fabric:
+
+```bash
+# Force down any dangling nodes and scrub volume blocks cleanly
+docker compose down -v
+
+# Boot all polyglot microservice pods in decoupled background mode
+docker compose up -d --build
+
+```
+
+### 3. Verify System Component Readiness
+
+Confirm that all 7 containers are fully initialized and tracking as `Up`:
+
+```bash
+docker compose ps
+
+```
 
 ---
 
-## 🚀 Post-Deployment Diagnostic Operations
+## 🧪 Comprehensive API & Integration Testing Matrix
 
-To verify path allocation maps and inspect running pods across the cluster namespace, utilize the following diagnostic sequence:
+### Phase A: Infrastructure Verification Probes
 
-### 1. Inspect Workload Status
+Validate individual listener health checks natively by firing curl requests from your command line terminal:
 
-```powershell
-kubectl get pods,svc,ingress -n production
-
-```
-
-### 2. Stream Live Stateful Authentication Diagnostics
-
-```powershell
-kubectl logs -l app=login-service-app -n production --tail=50 -f
+* **Node.js Auth Probe Check:**
+```bash
+curl -s http://localhost:8080/healthz
 
 ```
 
-### 3. Verify Frontend Ingress Target Groups
 
-```powershell
-kubectl describe svc retail-ui-lb -n production
-
-```
-
-### 4. Local Network Tunneling Bypass (Emergency access)
-
-If public cloud routing policies restrict ingress endpoint access, initiate a local client tunnel bypass directly onto your laptop interface:
-
-```powershell
-kubectl port-forward svc/retail-ui-lb 9000:80 -n production
+* **Go Catalog Status Check:**
+```bash
+curl -s http://localhost:8082/healthz
 
 ```
 
-*Once initiated, navigate your local browser framework straight to `http://localhost:9000` to execute tests.*
+
+* **Node.js Cryptographic Tokenizer Check:**
+```bash
+curl -s http://localhost:8083/healthz
+
+```
+
+
+* **Spring Boot Atomic Core Check:**
+```bash
+curl -s http://localhost:8084/healthz
+
+```
+
+
+* **Go Payments Financial Clearing Check:**
+```bash
+curl -s http://localhost:8085/healthz
+
+```
+
+
 
 ---
 
-### 💡 Pro-Tip for Your Presentation:
+### Phase B: Full Transaction Functional Testing Walkthrough
 
-> When demonstrating this architecture to senior engineers or recruiters, call out how you chose to keep the core application business apps as **stateless Deployments** to make scaling simple, while intentionally leveraging a **StatefulSet with automated storage mounts** for the identity component. This shows a deep, production-grade understanding of storage limitations and network routing in highly secure Kubernetes environments!
+To verify the integration, open your browser, hit the presentation gateway endpoint, and follow this user journey:
+
+1. **Launch Storefront UI Portal:** Navigate to `http://localhost:8081`.
+2. **Access Security Verification Profile:** Head to the **Profile** tab block area, complete the structural form inputs, and register a fresh profile. This tests the frontend reverse-proxy routing to the Node.js login API, triggers irreversible password hashing, and issues your session JSON Web Token (JWT).
+3. **Query Active Stock Ledgers:** Hit the **Store** catalog inventory view grid. This forces the Go service to query your initialized database records and pass product vectors back across your screens safely.
+4. **Secure Asset Tokenization Checkout:** Add assets to your checkout cart, proceed to the checkout pane, and type in simulated card digits. The frontend pulls these properties, securely transfers them to the cards pod for encryption, applies regional accounting tax metrics (18% GST), blocks double-allocation database faults, and drops a finalized tracking verification message.
+
+---
+
+## 📋 Operational Observability and Troubleshooting Commands
+
+### Stream Real-Time Logging Pipelines
+
+If a service behaves unexpectedly or fails to load, inspect its stdout structured tracking arrays instantly:
+
+```bash
+# View combined live trace records from all containers concurrently
+docker compose logs -f
+
+# Isolate telemetry output streams matching specific service nodes
+docker compose logs -f cards-service
+docker compose logs -f orders-service
+
+```
+
+### Direct Database CLI Handshake Inspection
+
+If your Go catalog service signals it cannot pull items because tables are missing, drop directly into the running engine database to audit your tables:
+
+```bash
+docker exec -it retail-database-prod psql -U umasankar_admin -d retail_storefront -c "\dt;"
+
+```
+
+---
+
+## ☁️ Next Step: The Cloud Migration Framework
+
+Once this local integration verification phase returns entirely green on your machine, your image code is officially certified for public deployment!
+
+To transfer this layout to AWS EKS:
+
+1. Log into your remote repository registry using `docker login`.
+2. Tag and push these verified system builds directly into DockerHub.
+3. Access your structural Kubernetes deployment yaml blueprints to configure your ArgoCD sync trees.
+
+```
+
+---
+
+Now you have a complete, enterprise-ready testing guide saved right inside your project folder. 
+
+Whenever you are ready to stop the local test containers and move this configuration into production by writing the **Production Kubernetes Manifests (Deployments, Services, ConfigMaps, and Ingress routing for EKS)**, just say the word!
+
+```

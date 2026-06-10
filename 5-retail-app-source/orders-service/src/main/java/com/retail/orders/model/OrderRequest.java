@@ -1,26 +1,28 @@
 package com.retail.orders.model;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 
 public class OrderRequest {
+    @NotBlank(message = "User ID cannot be blank")
     private String userId;
-    private List<OrderItem> items;
 
+    @NotEmpty(message = "Order basket cannot be empty")
+    private List<String> items;
+
+    @NotBlank(message = "Payment method selection is required")
+    private String paymentMethod;
+
+    private String tokenPayload;
+
+    // Getters and Setters
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
-    public List<OrderItem> getItems() { return items; }
-    public void setItems(List<OrderItem> items) { this.items = items; }
-
-    public static class OrderItem {
-        private String productId;
-        private int quantity;
-        private double unitPrice;
-
-        public String getProductId() { return productId; }
-        public void setProductId(String productId) { this.productId = productId; }
-        public int getQuantity() { return quantity; }
-        public void setQuantity(int quantity) { this.quantity = quantity; }
-        public double getUnitPrice() { return unitPrice; }
-        public void setUnitPrice(double unitPrice) { this.unitPrice = unitPrice; }
-    }
+    public List<String> getItems() { return items; }
+    public void setItems(List<String> items) { this.items = items; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getTokenPayload() { return tokenPayload; }
+    public void setTokenPayload(String tokenPayload) { this.tokenPayload = tokenPayload; }
 }
